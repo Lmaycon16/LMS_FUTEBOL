@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FutPro Manager - MVC Architecture</title>
+    <style>
+        /* --- CSS VARIABLES & RESET --- */
+        :root {
+            --bg-dark: #121212;
+            --bg-panel: #1e1e1e;
+            --bg-input: #2c2c2c;
+            --primary: #009c3b;   /* Verde Brasil */
+            --secondary: #ffdf00; /* Amarelo Brasil */
+            --danger: #ff4444;
+            --text-main: #ffffff;
+            --text-muted: #aaaaaa;
+            --border: #333333;
+            --font-stack: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+
+        body {
+            font-family: var(--font-stack);
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 2fr 1fr; /* Jogo 2/3, Fila 1/3 */
+            gap: 20px;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        /* --- LAYOUT COMPONENTS --- */
+        .panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+
+        .panel-header {
+            padding: 15px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .panel-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--secondary);
+        }
+
+        /* --- GAME AREA (LEFT) --- */
+        .game-container { padding: 20px; display: flex; flex-direction: column; height: 100%; }
+
+        .scoreboard {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+            background: #000;
+            padding: 20px;
+            border-radius: 12px;
+            border: 2px solid var(--border);
+        }
+
+        .team-display { text-align: center; }
+        .team-name { display: block; font-size: 1.2rem; font-weight: bold; margin-bottom: 10px; }
+        .team-green { color: var(--primary); }
+        .team-yellow { color: var(--secondary); }
+        
+        .score-val { font-size: 3.5rem; font-weight: 800; line-height: 1; font-family: monospace; }
+
+        .timer-box {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .timer-val { font-size: 3rem; font-family: monospace; color: var(--text-main); }
+        .timer-status { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; margin-top: 5px; }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+
+        /* --- BUTTONS --- */
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+            transition: filter 0.2s;
+        }
+        .btn:hover { filter: brightness(1.1); }
+        .btn:active { transform: translateY(1px); }
+
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-secondary { background: var(--secondary); color: #000; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-neutral { background: #444; color: #fff; }
+        .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+        .btn-icon { width: 40px; height: 40px; padding: 0; font-size: 1.2rem; border-radius: 50%; }
+
+        /* --- TEAMS LISTS --- */
+        .teams-area {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+            overflow: hidden;
+        }
+        .team-column {
+            flex: 1;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+        }
+        .team-col-header {
+            padding: 10px;
+            text-align: center;
+            font-weight: bold;
+            border-bottom: 1px solid var(--border);
+        }
+        .player-list {
+            list-style: none;
+            overflow-y: auto;
+            flex: 1;
+            padding: 0;
+        }
+        .player-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- QUEUE AREA (RIGHT) --- */
+        .queue-container { padding: 15px; display: flex; flex-direction: column; height: 100%; }
+        
+        .input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        .input-text {
+            flex: 1;
+            padding: 12px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: white;
+            border-radius: 4px;
+        }
+
+        .queue-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        /* --- MODAL --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+        .modal-card {
+            background: var(--bg-panel);
+            padding: 30px;
+            border-radius: 12px;
+            border: 2px solid var(--secondary);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+        .modal-title { color: var(--secondary); font-size: 1.5rem; margin-bottom: 15px; }
+        .modal-text { font-size: 1.1rem; margin-bottom: 25px; line-height: 1.5; }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            body { grid-template-columns: 1fr; overflow-y: auto; height: auto; }
+            .teams-area { flex-direction: column; }
+            .team-column { min-height: 200px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PAINEL ESQUERDO: JOGO -->
+    <div class="panel">
+        <div class="panel-header">
+            <span class="panel-title">Partida em Andamento</span>
+            <span id="gameStatusBadge" style="color: #666; font-size: 0.9rem;">Aguardando...</span>
+        </div>
+        
+        <div class="game-container">
+            <!-- Placar -->
+            <div class="scoreboard">
+                <div class="team-display">
+                    <span class="team-name team-green">TIME VERDE</span>
+                    <span class="score-val" id="scoreA">0</span>
+                    <button class="btn btn-neutral btn-icon" style="margin-top:10px" onclick="Controller.addGoal('A')">+</button>
+                </div>
+                
+                <div class="timer-box">
+                    <div class="timer-val" id="timerDisplay">10:00</div>
+                    <div class="timer-status" id="timerStatus">PRONTO</div>
+                </div>
+                
+                <div class="team-display">
+                    <span class="team-name team-yellow">TIME AMARELO</span>
+                    <span class="score-val" id="scoreB">0</span>
+                    <button class="btn btn-neutral btn-icon" style="margin-top:10px" onclick="Controller.addGoal('B')">+</button>
+                </div>
+            </div>
+
+            <!-- Controles -->
+            <div class="controls">
+                <button class="btn btn-primary" id="btnToggleTimer" onclick="Controller.toggleTimer()">Iniciar Jogo</button>
+                <button class="btn btn-neutral" onclick="Controller.resetTimer()">Resetar Tempo</button>
+                <button class="btn btn-danger" onclick="Controller.finishGame()">Finalizar Partida</button>
+            </div>
+
+            <!-- Times -->
+            <div class="teams-area">
+                <div class="team-column">
+                    <div class="team-col-header team-green">VERDE (<span id="countA">0</span>/6)</div>
+                    <ul id="listTeamA" class="player-list"></ul>
+                </div>
+                <div class="team-column">
+                    <div class="team-col-header team-yellow">AMARELO (<span id="countB">0</span>/6)</div>
+                    <ul id="listTeamB" class="player-list"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAINEL DIREITO: FILA -->
+    <div class="panel">
+        <div class="panel-header">
+            <span class="panel-title">Fila de Espera</span>
+        </div>
+        <div class="queue-container">
+            <div class="input-group">
+                <input type="text" id="inputName" class="input-text" placeholder="Nome do Jogador" onkeypress="Controller.handleEnter(event)">
+                <button class="btn btn-primary" onclick="Controller.addPlayer()">Entrar</button>
+            </div>
+            
+            <div class="queue-stats">
+                <span>Na fila: <strong id="queueCount">0</strong></span>
+                <span>Total: <strong id="totalCount">0</strong></span>
+            </div>
+
+            <ul id="listQueue" class="player-list" style="border-top: 1px solid var(--border); padding-top: 10px;"></ul>
+        </div>
+    </div>
+
+    <!-- MODAL -->
+    <div id="modalResult" class="modal-overlay">
+        <div class="modal-card">
+            <h2 class="modal-title">Fim de Jogo!</h2>
+            <p class="modal-text" id="modalText">Resultado...</p>
+            <button class="btn btn-secondary" onclick="View.closeModal()">Fechar</button>
+        </div>
+    </div>
+
+<script>
+/**
+ * ==========================================
+ * MODEL - Gerenciamento de Dados e Estado
+ * ==========================================
+ */
+const Model = {
+    state: {
+        teamA: [],
+        teamB: [],
+        queue: [],
+        scores: { A: 0, B: 0 },
+        timeLeft: 600, // 10 minutos
+        isRunning: false,
+        timerId: null
+    },
+
+    // Gera ID único
+    generateId: () => Date.now() + Math.random().toString(36).substr(2, 9),
+
+    // Adiciona jogador na fila
+    addToQueue: function(name) {
+        const player = {
+            id: this.generateId(),
+            name: name.trim(),
+            timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        };
+        this.state.queue.push(player);
+        return player;
+    },
+
+    // Tenta preencher os times com quem está na fila
+    fillTeams: function() {
+        // Prioridade: Time A até 6, depois Time B até 6
+        while (this.state.teamA.length < 6 && this.state.queue.length > 0) {
+            this.state.teamA.push(this.state.queue.shift());
+        }
+        while (this.state.teamB.length < 6 && this.state.queue.length > 0) {
+            this.state.teamB.push(this.state.queue.shift());
+        }
+    },
+
+    // Remove jogador do time e coloca na fila (ou substitui automaticamente)
+    removePlayer: function(id, teamKey) {
+        let playerRemoved = null;
+        
+        if (teamKey === 'A') {
+            const idx = this.state.teamA.findIndex(p => p.id === id);
+            if (idx !== -1) playerRemoved = this.state.teamA.splice(idx, 1)[0];
+        } else {
+            const idx = this.state.teamB.findIndex(p => p.id === id);
+            if (idx !== -1) playerRemoved = this.state.teamB.splice(idx, 1)[0];
+        }
+
+        if (playerRemoved) {
+            // Lógica profissional: Quem sai vai para o final da fila
+            playerRemoved.timestamp = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            this.state.queue.push(playerRemoved);
+            
+            // E IMPORTANTE: Tenta preencher a vaga imediatamente com o primeiro da fila
+            this.fillTeams();
+        }
+    },
+
+    removeFromQueue: function(id) {
+        this.state.queue = this.state.queue.filter(p => p.id !== id);
+    },
+
+    addGoal: function(team) {
+        this.state.scores[team]++;
+    },
+
+    // Lógica de Fim de Jogo: Winner Stays
+    processEndGame: function() {
+        const { teamA, teamB, scores } = this.state;
+        let message = "";
+
+        if (scores.A > scores.B) {
+            // Verde Ganhou: Verde fica, Amarelo sai
+            message = `Time VERDE venceu (${scores.A}x${scores.B}) e permanece em campo!<br>Time Amarelo foi para a fila.`;
+            this.state.queue.push(...teamB); // Amarelo vai pra fila
+            this.state.teamB = []; // Limpa Amarelo
+            // Verde continua no teamA
+        } else if (scores.B > scores.A) {
+            // Amarelo Ganhou: Amarelo fica, Verde sai
+            message = `Time AMARELO venceu (${scores.B}x${scores.A}) e permanece em campo!<br>Time Verde foi para a fila.`;
+            this.state.queue.push(...teamA); // Verde vai pra fila
+            this.state.teamA = []; // Limpa Verde
+            // Amarelo continua no teamB
+        } else {
+            // Empate: Todos saem (justiça competitiva)
+            message = `Empate técnico (${scores.A}x${scores.B}).<br>Ambos os times vão para a fila.`;
+            this.state.queue.push(...teamA, ...teamB);
+            this.state.teamA = [];
+            this.state.teamB = [];
+        }
+
+        // Resetar placar e tempo para o próximo jogo
+        this.state.scores = { A: 0, B: 0 };
+        this.state.timeLeft = 600;
+        
+        // Repor times automaticamente com a fila
+        this.fillTeams();
+
+        return message;
+    },
+
+    save: function() {
+        localStorage.setItem('futProState', JSON.stringify(this.state));
+    },
+
+    load: function() {
+        const saved = localStorage.getItem('futProState');
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            // Merge seguro
+            this.state = { ...this.state, ...parsed };
+            // Se estava rodando, pausa-se ao carregar para evitar bugs de timer
+            if (this.state.isRunning) {
+                clearInterval(this.state.timerId);
+                this.state.isRunning = false;
+                this.state.timerId = null;
+            }
+        }
+    }
+};
+
+/**
+ * ==========================================
+ * VIEW - Renderização e UI
+ * ==========================================
+ */
+const View = {
+    elements: {
+        scoreA: document.getElementById('scoreA'),
+        scoreB: document.getElementById('scoreB'),
+        timerDisplay: document.getElementById('timerDisplay'),
+        timerStatus: document.getElementById('timerStatus'),
+        btnToggle: document.getElementById('btnToggleTimer'),
+        statusBadge: document.getElementById('gameStatusBadge'),
+        listA: document.getElementById('listTeamA'),
+        listB: document.getElementById('listTeamB'),
+        listQueue: document.getElementById('listQueue'),
+        countA: document.getElementById('countA'),
+        countB: document.getElementById('countB'),
+        queueCount: document.getElementById('queueCount'),
+        totalCount: document.getElementById('totalCount'),
+        modal: document.getElementById('modalResult'),
+        modalText: document.getElementById('modalText'),
+        inputName: document.getElementById('inputName')
+    },
+
+    render: function(state) {
+        // Placar
+        this.elements.scoreA.innerText = state.scores.A;
+        this.elements.scoreB.innerText = state.scores.B;
+
+        // Timer
+        const m = Math.floor(state.timeLeft / 60).toString().padStart(2, '0');
+        const s = (state.timeLeft % 60).toString().padStart(2, '0');
+        this.elements.timerDisplay.innerText = `${m}:${s}`;
+        
+        // Status do Timer
+        if (state.isRunning) {
+            this.elements.timerStatus.innerText = "EM JOGO";
+            this.elements.timerStatus.style.color = "var(--primary)";
+            this.elements.btnToggle.innerText = "Pausar";
+            this.elements.btnToggle.classList.replace('btn-primary', 'btn-neutral');
+        } else {
+            this.elements.timerStatus.innerText = "PAUSADO";
+            this.elements.timerStatus.style.color = "var(--secondary)";
+            this.elements.btnToggle.innerText = "Iniciar/Continuar";
+            this.elements.btnToggle.classList.replace('btn-neutral', 'btn-primary');
+        }
+
+        // Listas
+        this.renderList(this.elements.listA, state.teamA, 'A');
+        this.renderList(this.elements.listB, state.teamB, 'B');
+        this.renderQueue(state.queue);
+
+        // Contadores
+        this.elements.countA.innerText = state.teamA.length;
+        this.elements.countB.innerText = state.teamB.length;
+        this.elements.queueCount.innerText = state.queue.length;
+        this.elements.totalCount.innerText = state.teamA.length + state.teamB.length + state.queue.length;
+
+        // Badge de Status do Jogo
+        if (state.teamA.length === 6 && state.teamB.length === 6) {
+            this.elements.statusBadge.innerText = "JOGO PRONTO";
+            this.elements.statusBadge.style.color = "var(--primary)";
+        } else {
+            this.elements.statusBadge.innerText = "COMPLETANDO TIMES...";
+            this.elements.statusBadge.style.color = "#666";
+        }
+    },
+
+    renderList: function(container, players, teamKey) {
+        container.innerHTML = '';
+        players.forEach(p => {
+            const li = document.createElement('li');
+            li.className = 'player-item';
+            li.innerHTML = `
+                <span>${p.name}</span>
+                <button class="btn btn-danger btn-sm" onclick="Controller.removePlayer('${p.id}', '${teamKey}')">Sair</button>
+            `;
+            container.appendChild(li);
+        });
+    },
+
+    renderQueue: function(queue) {
+        this.elements.listQueue.innerHTML = '';
+        queue.forEach((p, index) => {
+            const li = document.createElement('li');
+            li.className = 'player-item';
+            li.style.background = index === 0 ? 'rgba(255, 223, 0, 0.1)' : 'transparent'; // Destaque para o próximo
+            li.innerHTML = `
+                <div>
+                    <strong>${index + 1}. ${p.name}</strong>
+                    <div style="font-size:0.75rem; color:#666">Chegada: ${p.timestamp}</div>
+                </div>
+                <button class="btn btn-neutral btn-sm" onclick="Controller.removeFromQueue('${p.id}')">✕</button>
+            `;
+            this.elements.listQueue.appendChild(li);
+        });
+    },
+
+    showModal: function(title, text) {
+        this.elements.modalText.innerHTML = text;
+        this.elements.modal.style.display = 'flex';
+    },
+
+    closeModal: function() {
+        this.elements.modal.style.display = 'none';
+    },
+
+    clearInput: function() {
+        this.elements.inputName.value = '';
+        this.elements.inputName.focus();
+    }
+};
+
+/**
+ * ==========================================
+ * CONTROLLER - Lógica de Negócio e Eventos
+ * ==========================================
+ */
+const Controller = {
+    init: function() {
+        Model.load();
+        Model.fillTeams(); // Garante que os times tentam se completar ao carregar
+        View.render(Model.state);
+        this.startTimerLoop(); // Prepara o loop, mas não inicia se estiver pausado
+    },
+
+    handleEnter: function(e) {
+        if (e.key === 'Enter') this.addPlayer();
+    },
+
+    addPlayer: function() {
+        const name = View.elements.inputName.value;
+        if (!name.trim()) return;
+
+        // Se os times não estão completos, tenta colocar direto no time
+        if (Model.state.teamA.length < 6 || Model.state.teamB.length < 6) {
+            // Adiciona temporariamente na fila e deixa o fillTeams resolver
+            Model.addToQueue(name);
+            Model.fillTeams();
+        } else {
+            Model.addToQueue(name);
+        }
+
+        View.clearInput();
+        Model.save();
+        View.render(Model.state);
+    },
+
+    removePlayer: function(id, teamKey) {
+        Model.removePlayer(id, teamKey);
+        Model.save();
+        View.render(Model.state);
+    },
+
+    removeFromQueue: function(id) {
+        Model.removeFromQueue(id);
+        Model.save();
+        View.render(Model.state);
+    },
+
+    addGoal: function(team) {
+        Model.addGoal(team);
+        Model.save();
+        View.render(Model.state);
+    },
+
+    toggleTimer: function() {
+        if (Model.state.isRunning) {
+            this.pauseTimer();
+        } else {
+            this.startTimer();
+        }
+    },
+
+    startTimer: function() {
+        if (Model.state.timeLeft <= 0) return;
+        
+        Model.state.isRunning = true;
+        Model.state.timerId = setInterval(() => {
+            Model.state.timeLeft--;
+            View.render(Model.state); // Atualiza UI
+            Model.save(); // Salva estado
+
+            if (Model.state.timeLeft <= 0) {
+                this.finishGame();
+            }
+        }, 1000);
+        
+        View.render(Model.state);
+    },
+
+    pauseTimer: function() {
+        Model.state.isRunning = false;
+        clearInterval(Model.state.timerId);
+        Model.state.timerId = null;
+        View.render(Model.state);
+        Model.save();
+    },
+
+    resetTimer: function() {
+        this.pauseTimer();
+        Model.state.timeLeft = 600;
+        View.render(Model.state);
+        Model.save();
+    },
+
+    finishGame: function() {
+        this.pauseTimer();
+        const msg = Model.processEndGame();
+        View.showModal("Fim de Jogo", msg);
+        Model.save();
+        View.render(Model.state);
+    },
+
+    startTimerLoop: function() {
+        // Apenas garante que não há intervalos órfãos
+        if (Model.state.timerId) clearInterval(Model.state.timerId);
+    }
+};
+
+// Inicializa a aplicação
+Controller.init();
+
+</script>
+</body>
+</html>
